@@ -10,11 +10,14 @@ import os
 import json
 from pathlib import Path
 
-def run_cmd(cmd: str) -> str:
-    """Run shell command and return output."""
+def run_cmd(args: list[str], handle_stderr: int = subprocess.PIPE) -> str:
+    """Run command and return output."""
     try:
-        result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
-        return result.stdout + result.stderr
+        result = subprocess.run(args, stdout=subprocess.PIPE, stderr=handle_stderr, text=True)
+        out = result.stdout or ""
+        if handle_stderr == subprocess.PIPE and result.stderr:
+            out += result.stderr
+        return out
     except Exception as e:
         return str(e)
 
@@ -23,8 +26,8 @@ def check_versions():
     print("\n📦 Versions:")
     print("-" * 40)
     
-    ts_version = run_cmd("npx tsc --version 2>/dev/null").strip()
-    node_version = run_cmd("node -v 2>/dev/null").strip()
+    ts_version = run_cmd(["npx", "tsc", "--version"], handle_stderr=subprocess.DEVNULL).strip()
+    node_version = run_cmd(["node", "-v"], handle_stderr=subprocess.DEVNULL).strip()
     
     print(f"  TypeScript: {ts_version or 'Not found'}")
     print(f"  Node.js: {node_version or 'Not found'}")
@@ -134,7 +137,11 @@ def check_type_errors():
     print("\n🔍 Type Check:")
     print("-" * 40)
     
-    result = run_cmd("npx tsc --noEmit 2>&1 | head -20")
+    result = run_cmd(["npx", "tsc", "--noEmit"], handle_stderr=subprocess.STDOUT)
+    # head -20 equivalent
+    lines = result.splitlines()[:20]
+    result = "\n".join(lines)
+
     if "error TS" in result:
         errors = result.count("error TS")
         print(f"  ❌ {errors}+ type errors found")
@@ -147,11 +154,14 @@ def check_any_usage():
     print("\n⚠️ 'any' Type Usage:")
     print("-" * 40)
     
-    result = run_cmd("grep -r ': any' --include='*.ts' --include='*.tsx' src/ 2>/dev/null | wc -l")
-    count = result.strip()
-    if count and count != "0":
+    result = run_cmd(["grep", "-r", ": any", "--include=*.ts", "--include=*.tsx", "src/"], handle_stderr=subprocess.DEVNULL)
+    lines = [l for l in result.splitlines() if l.strip()]
+    count = len(lines)
+
+    if count > 0:
         print(f"  ⚠️ Found {count} occurrences of ': any'")
-        sample = run_cmd("grep -rn ': any' --include='*.ts' --include='*.tsx' src/ 2>/dev/null | head -5")
+        # head -5 equivalent
+        sample = "\n".join(lines[:5])
         if sample:
             print(sample)
     else:
@@ -162,9 +172,12 @@ def check_type_assertions():
     print("\n⚠️ Type Assertions (as):")
     print("-" * 40)
     
-    result = run_cmd("grep -r ' as ' --include='*.ts' --include='*.tsx' src/ 2>/dev/null | grep -v 'import' | wc -l")
-    count = result.strip()
-    if count and count != "0":
+    result = run_cmd(["grep", "-r", " as ", "--include=*.ts", "--include=*.tsx", "src/"], handle_stderr=subprocess.DEVNULL)
+    # grep -v 'import' equivalent
+    lines = [l for l in result.splitlines() if "import" not in l]
+    count = len(lines)
+
+    if count > 0:
         print(f"  ⚠️ Found {count} type assertions")
     else:
         print("  ✅ No type assertions found")
@@ -174,9 +187,14 @@ def check_performance():
     print("\n⏱️ Type Check Performance:")
     print("-" * 40)
     
-    result = run_cmd("npx tsc --extendedDiagnostics --noEmit 2>&1 | grep -E 'Check time|Files:|Lines:|Nodes:'")
-    if result.strip():
-        for line in result.strip().split('\n'):
+    result = run_cmd(["npx", "tsc", "--extendedDiagnostics", "--noEmit"], handle_stderr=subprocess.STDOUT)
+    # grep -E equivalent
+    import re
+    pattern = re.compile(r'Check time|Files:|Lines:|Nodes:')
+    filtered_lines = [l for l in result.splitlines() if pattern.search(l)]
+
+    if filtered_lines:
+        for line in filtered_lines:
             print(f"  {line}")
     else:
         print("  ⚠️ Could not measure performance")
