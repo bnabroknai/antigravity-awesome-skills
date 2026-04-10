@@ -36,19 +36,20 @@ def _parse_yaml_frontmatter(content: str) -> Dict[str, str]:
     frontmatter = content[3:end].strip()
     result = {}
     for line in frontmatter.split("\n"):
-        line = line.strip()
-        if not line or line.startswith("#"):
+        stripped_line = line.strip()
+        if not stripped_line or stripped_line.startswith("#"):
             continue
         # Tratar continuacao de description com >-
-        if ":" in line and not line.startswith("-") and not line.startswith(" "):
-            key, _, value = line.partition(":")
+        if ":" in stripped_line and not stripped_line.startswith("-") and not line.startswith(" "):
+            key, _, value = stripped_line.partition(":")
             key = key.strip()
             value = value.strip().strip('"').strip("'")
             if value == ">-" or value == ">":
                 # Multi-line: coletar proximas linhas indentadas
+                result[key] = ""
                 continue
             result[key] = value
-        elif line.startswith(" ") and "description" not in result:
+        elif line.startswith(" ") and "description" in result:
             # Continuacao multi-line de description
             result.setdefault("description", "")
             result["description"] += " " + line.strip()
