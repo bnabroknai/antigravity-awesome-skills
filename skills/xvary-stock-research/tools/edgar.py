@@ -372,12 +372,16 @@ def _best_entry(
     concept_priority = _FIELD_CONCEPT_PRIORITY.get((statement, field), {})
     if concept_priority:
         default_rank = len(concept_priority) + 100
-        best_rank = min(concept_priority.get(r.get("concept", ""), default_rank) for r in scoped)
-        scoped = [
-            r
-            for r in scoped
-            if concept_priority.get(r.get("concept", ""), default_rank) == best_rank
-        ]
+        best_rank = default_rank
+        best_scoped = []
+        for r in scoped:
+            rank = concept_priority.get(r.get("concept", ""), default_rank)
+            if rank < best_rank:
+                best_rank = rank
+                best_scoped = [r]
+            elif rank == best_rank:
+                best_scoped.append(r)
+        scoped = best_scoped
 
     unit_counts = Counter(r.get("unit") for r in scoped)
     preferred_unit = unit_counts.most_common(1)[0][0]
