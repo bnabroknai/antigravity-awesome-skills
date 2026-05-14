@@ -56,7 +56,11 @@ def verify_webhook(verify_token: str | None = None):
     req_token = request.args.get("hub.verify_token")
     challenge = request.args.get("hub.challenge")
 
-    if mode != "subscribe" or req_token != token:
+    # Use hmac.compare_digest to prevent timing attacks.
+    # req_token can be None, so we check it before comparison to avoid TypeError.
+    token_valid = req_token is not None and hmac.compare_digest(req_token, token)
+
+    if mode != "subscribe" or not token_valid:
         abort(403, "Verification failed")
 
     if not challenge or not _SAFE_CHALLENGE_RE.fullmatch(challenge):
