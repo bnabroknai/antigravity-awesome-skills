@@ -44,12 +44,17 @@ def index_session(session_number: int, date: str, sections: dict[str, str]):
         "DELETE FROM session_search WHERE session_number = ?",
         (str(session_number),),
     )
-    for section_name, content in sections.items():
-        if content.strip():
-            conn.execute(
-                "INSERT INTO session_search (session_number, date, section, content) VALUES (?, ?, ?, ?)",
-                (str(session_number), date, section_name, content),
-            )
+    data_to_insert = [
+        (str(session_number), date, section_name, content)
+        for section_name, content in sections.items()
+        if content.strip()
+    ]
+
+    if data_to_insert:
+        conn.executemany(
+            "INSERT INTO session_search (session_number, date, section, content) VALUES (?, ?, ?, ?)",
+            data_to_insert,
+        )
     conn.commit()
     conn.close()
 
